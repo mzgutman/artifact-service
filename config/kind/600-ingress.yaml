@@ -1,0 +1,18 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: artifact-service
+  namespace: artifact-service
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: artifact-service.localhost
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: artifact-service
+                port:
+                  number: 8080

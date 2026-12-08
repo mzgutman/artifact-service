@@ -1,0 +1,16 @@
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: artifact-service
+  namespace: artifact-service
+spec:
+  to:
+    kind: Service
+    name: artifact-service
+  port:
+    targetPort: https
+  tls:
+    # Passthrough: the Go server terminates TLS using the service-ca cert.
+    # The full chain is encrypted end-to-end (router -> pod).
+    termination: passthrough
+    insecureEdgeTerminationPolicy: Redirect
