@@ -65,6 +65,39 @@ Returns metadata for all artifacts produced by the PipelineRun's tasks.
 | `created`  | Timestamp when the TaskRun was created (ISO 8601).                          |
 | `task`     | The PipelineTask name that produced this artifact.                          |
 
+### Artifact Details
+
+```
+GET /api/v1/details/{namespace}/{pipelinerun-name}/{task}/{artifactName}
+```
+
+Returns the artifact metadata that lives on the OCI manifest in the registry
+rather than in the run status: the recorded annotations (e.g.
+`dev.tekton.artifact/*`) and the subject the artifact is attached to as a
+referrer. Consumed by `tkn artifact describe`.
+
+**Response:**
+
+```json
+{
+  "annotations": {
+    "dev.tekton.artifact/name": "source",
+    "dev.tekton.artifact/pipelinerun": "build-and-test-pb4n4"
+  },
+  "subject": {
+    "digest": "sha256:...",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json"
+  }
+}
+```
+
+| Scenario                                     | Response                              |
+|----------------------------------------------|---------------------------------------|
+| Registry-backed (OCI) artifact               | Annotations and subject, if recorded |
+| Inline artifact                              | `{}` — no registry manifest to describe |
+| Reference-only / subject artifact            | `{}`                                  |
+| Artifact not found                           | `404`                                 |
+
 ### Download Artifact
 
 ```

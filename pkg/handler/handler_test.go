@@ -80,6 +80,20 @@ func TestCORSMiddleware_Preflight(t *testing.T) {
 	}
 }
 
+func TestArtifactDetails_BadPath(t *testing.T) {
+	mux := http.NewServeMux()
+	Register(mux, nil, nil)
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/details/only-two/segments", nil)
+	w := httptest.NewRecorder()
+
+	mux.ServeHTTP(w, req)
+
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("status = %d, want %d", w.Code, http.StatusBadRequest)
+	}
+}
+
 func TestListArtifacts_BadPath(t *testing.T) {
 	mux := http.NewServeMux()
 	Register(mux, nil, nil)

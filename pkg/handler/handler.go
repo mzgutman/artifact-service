@@ -21,6 +21,7 @@ import (
 func Register(mux *http.ServeMux, client *rest.RESTClient, keychain authn.Keychain) {
 	mux.HandleFunc("/api/v1/pipelinerun/", listArtifacts(client, keychain))
 	mux.HandleFunc("/api/v1/download/", downloadArtifact(client, keychain))
+	mux.HandleFunc("/api/v1/details/", artifactDetails(client, keychain))
 	mux.HandleFunc("/healthz", healthz)
 	mux.HandleFunc("/readyz", healthz)
 }
@@ -117,6 +118,50 @@ func downloadArtifact(client *rest.RESTClient, keychain authn.Keychain) http.Han
 		w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s.tar"`, artifactName))
 		w.Header().Set("Content-Length", fmt.Sprintf("%d", len(tarData)))
 		w.Write(tarData)
+	}
+}
+
+// artifactDetails returns the OCI manifest details (annotations and the
+// subject the artifact is attached to) of one artifact, resolved the same
+// way as download: /api/v1/details/{namespace}/{pipelinerun}/{task}/{artifactName}.
+// Artifacts without a registry manifest (inline, reference-only) return an
+// empty response, not an error.
+func artifactDetails(client *rest.RESTClient, keychain authn.Keychain) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		p := strings.TrimPrefix(r.URL.Path, "/api/v1/details/")
+		parts := strings.Split(strings.TrimSuffix(p, "/"), "/")
+
+		if len(parts) < 4 {
+			http.Error(w, `{"error":"path must be /api/v1/details/{namespace}/{pipelinerun}/{task}/{artifactName}"}`, http.StatusBadRequest)
+			return
+		}
+
+		namespace, prName, taskName, artifactName := parts[0], parts[1], parts[2], parts[3]
+
+		pr, err := tekton.GetPipelineRun(client, namespace, prName)
+		if err != nil {
+			http.Error(w, fmt.Sprintf(`{"error":"failed to get PipelineRun: %v"}`, err), http.StatusInternalServerError)
+			return
+		}
+
+		val, err := tekton.FindArtifactValue(client, pr, taskName, artifactName)
+		if err != nil {
+			http.Error(w, fmt.Sprintf(`{"error":"%v"}`, err), http.StatusNotFound)
+			return
+		}
+
+		details, err := artifacts.FetchManifestDetails(*val, keychain)
+		if err != nil {
+			http.Error(w, fmt.Sprintf(`{"error":"failed to fetch manifest details: %v"}`, err), http.StatusInternalServerError)
+			return
+		}
+		if details == nil {
+			// inline or reference-only: no registry manifest to describe
+			details = &artifacts.ManifestDetails{}
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(details)
 	}
 }
 
