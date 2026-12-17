@@ -46,13 +46,12 @@ func FetchManifestDetails(val pipelinev1.ArtifactValue, keychain authn.Keychain)
 		return nil, nil
 	}
 
-	repoStr := val.Ref.Location
-	if idx := strings.Index(val.Ref.Location, "@"); idx != -1 {
-		repoStr = val.Ref.Location[:idx]
-	}
-	ref, err := crname.NewDigest(repoStr + "@" + val.Ref.Digest)
+	// Ref.Location is the manifest reference the provider pushed
+	// (repo@<manifest digest>). Ref.Digest is the content checksum — not
+	// a manifest digest — so never substitute it into the reference.
+	ref, err := crname.ParseReference(val.Ref.Location)
 	if err != nil {
-		return nil, fmt.Errorf("parse digest ref: %w", err)
+		return nil, fmt.Errorf("parse artifact reference %q: %w", val.Ref.Location, err)
 	}
 
 	if keychain == nil {
